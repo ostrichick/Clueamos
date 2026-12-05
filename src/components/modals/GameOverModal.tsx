@@ -5,6 +5,7 @@ import { Sparkles, ScrollText, ChevronUp, ChevronDown, Copy, Check } from 'lucid
 import { type Solution, type Player, type LogEntry, type GamePhase } from '@/engine/types';
 import { type SupportedLocale, type TranslationStrings } from '@/i18n/translations';
 import { getPlayerDisplayName } from '@/engine/engine';
+import { formatLog } from '@/i18n/logFormatter';
 import { DraggableModalShell } from '@/components/modals/DraggableModalShell';
 import {
   generateShareReport,
@@ -249,7 +250,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                   }`}
                 >
                   <span className="text-[10px] text-slate-500 mr-1.5 font-mono">[{t.round} {log.turn}]</span>
-                  {log.message}
+                  {formatLog(log, t, players, locale)}
                 </div>
               ))}
             </div>

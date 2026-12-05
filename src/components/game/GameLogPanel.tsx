@@ -1,16 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollText } from 'lucide-react';
-import { type LogEntry } from '@/engine/types';
-import { type TranslationStrings } from '@/i18n/translations';
+import { type LogEntry, type Player } from '@/engine/types';
+import { type SupportedLocale, type TranslationStrings } from '@/i18n/translations';
+import { formatLog } from '@/i18n/logFormatter';
 
 type LogFilterKey = 'all' | 'suggestion' | 'disprove' | 'accusation';
 
 interface GameLogPanelProps {
   t: TranslationStrings;
   logs: LogEntry[];
+  players: Player[];
+  locale: SupportedLocale;
 }
 
-export const GameLogPanel: React.FC<GameLogPanelProps> = ({ t, logs }) => {
+export const GameLogPanel: React.FC<GameLogPanelProps> = ({ t, logs, players, locale }) => {
   const [logFilter, setLogFilter] = useState<LogFilterKey>('all');
 
   const filteredLogs = useMemo(() => {
@@ -70,7 +73,7 @@ export const GameLogPanel: React.FC<GameLogPanelProps> = ({ t, logs }) => {
               }`}
             >
               <span className="text-[10px] text-slate-500 block">{t.round} {log.turn}</span>
-              {log.message}
+              {formatLog(log, t, players, locale)}
             </div>
           ))
         )}

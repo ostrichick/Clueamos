@@ -170,7 +170,7 @@ export const CardHandTray: React.FC<CardHandTrayProps> = ({
               </div>
 
               <div className="text-center mt-2.5 text-[11px] text-slate-500 font-medium">
-                🔒 Private to your device. Opponents cannot see these cards.
+                {t.handPrivacyNote}
               </div>
             </div>
           )}

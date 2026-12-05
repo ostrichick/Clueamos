@@ -40,7 +40,7 @@ export const TurnReviewBanner: React.FC<TurnReviewBannerProps> = ({
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
               <span>{t.turnReviewTitle}</span>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-200">
-                Round {review.turnNumber}
+                {t.round} {review.turnNumber}
               </span>
             </div>
 

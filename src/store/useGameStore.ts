@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { type GameState, type Solution, type Suggestion, type Card, type Player, type HypothesisVisualState } from '@/engine/types';
+import { type GameState, type Solution, type Suggestion, type Card, type Player, type HypothesisVisualState, type LogEntry } from '@/engine/types';
 import { 
   initGame, 
   rollDice, 
@@ -24,10 +24,10 @@ import {
   shouldAIAccuse
 } from '@/engine/ai';
 import { type SupportedLocale, translations } from '@/i18n/translations';
-import { SUSPECTS } from '@/engine/data';
+import { SUSPECTS, WEAPONS } from '@/engine/data';
 import { randomSeed, mulberry32, type RNG } from '@/utils/rng';
 import { peerManager, type PeerMessage } from '@/network/peerManager';
-import { guestView } from '@/network/guestView';
+import { guestView, redactLogForGuest } from '@/network/guestView';
 import { sounds } from '@/utils/sounds';
 
 export type PlayMode = 'solo' | 'local' | 'host' | 'guest';
@@ -35,9 +35,13 @@ export type PlayerRole = 'p1' | 'p2';
 
 export interface TurnReviewState {
   active: boolean;
+  /** Unique per review; turnNumber alone repeats for every player in a round. */
+  reviewId: string;
   turnNumber: number;
   lastPlayerName: string;
   summary: string;
+  /** Original log entry so each client can render the summary in its own locale. */
+  summaryLog?: LogEntry;
   readyRoles: PlayerRole[];
 }
 
@@ -169,7 +173,7 @@ interface GameStore {
   joinRoom: (code: string, password?: string) => Promise<void>;
   disconnectRoom: () => void;
   restoreSessionIfNeeded: () => Promise<boolean>;
-  startNewGame: (p1CharacterId?: string, p2CharacterId?: string, locale?: SupportedLocale) => void;
+  startNewGame: (p1CharacterId?: string, p2CharacterId?: string, locale?: SupportedLocale, aiCharacterIds?: string[]) => void;
   syncGuestCharacterChoice: (charId: string) => void;
   syncHostCharacterChoice: (charId: string) => void;
   selectRoom: (roomId: string) => void;
@@ -187,7 +191,7 @@ interface GameStore {
 
   // 턴 종료 확인 및 수첩 작성 대기 상태
   turnReviewState: TurnReviewState | null;
-  confirmTurnReview: () => void;
+  confirmTurnReview: (reviewId?: string) => void;
   proceedToNextTurn: () => void;
 
   // AFK 자동 대리 플레이 상태
@@ -200,6 +204,11 @@ export const useGameStore = create<GameStore>((set, get) => {
   const sendGuestState = (type: 'START_GAME' | 'STATE_SYNC', state: GameState, weapons = get().roomWeapons) => {
     peerManager.sendMessage({ type, payload: { gameState: guestView(state), roomWeapons: weapons } });
   };
+
+  const guestReviewView = (review: TurnReviewState): TurnReviewState => ({
+    ...review,
+    summaryLog: review.summaryLog ? redactLogForGuest(review.summaryLog) : undefined,
+  });
 
   const guestTurn = (phase?: GameState['phase']) => {
     const { gameState, turnReviewState, activeHypothesisVisual, lastSecretClue } = get();
@@ -237,8 +246,10 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       case 'GUEST_SELECT_CHAR': {
         const characterId = msg.payload?.characterId;
+        const hostChoice = get().hostSelectedCharacter;
         if (playMode === 'host' && get().gameState.phase === 'LOBBY' &&
-            SUSPECTS.some(s => s.id === characterId)) {
+            SUSPECTS.some(s => s.id === characterId) &&
+            (!hostChoice || hostChoice !== characterId)) {
           set({ guestSelectedCharacter: characterId as string });
           // Broadcast back to guest
           peerManager.sendMessage({
@@ -271,7 +282,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               });
             }
             if (turnReviewState?.active) {
-              peerManager.sendMessage({ type: 'TURN_REVIEW_UPDATE', payload: { turnReview: turnReviewState as unknown as Record<string, unknown> } });
+              peerManager.sendMessage({ type: 'TURN_REVIEW_UPDATE', payload: { turnReview: guestReviewView(turnReviewState) as unknown as Record<string, unknown> } });
             }
             if (gameState.phase === 'WAITING_DISPROVE' && gameState.currentSuggestion) {
               const next = findNextDisprovingPlayer(gameState.players, gameState.currentPlayerIndex, gameState.currentSuggestion);
@@ -282,7 +293,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           } else {
             peerManager.sendMessage({
               type: 'LOBBY_UPDATE',
-              payload: { p1Character: get().hostSelectedCharacter || 'suspect_scarlett', p2Character: get().guestSelectedCharacter || 'suspect_mustard', aiCount: get().aiPlayerCount },
+              payload: { p1Character: get().hostSelectedCharacter, p2Character: get().guestSelectedCharacter, aiCount: get().aiPlayerCount },
             });
           }
         }
@@ -463,7 +474,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       case 'TURN_REVIEW_CONFIRM': {
         if (playMode === 'host') {
           const { turnReviewState } = get();
-          if (turnReviewState?.active && msg.payload?.role === 'p2' && msg.payload?.turnNumber === turnReviewState.turnNumber) {
+          if (turnReviewState?.active && msg.payload?.role === 'p2' && msg.payload?.reviewId === turnReviewState.reviewId) {
             const incomingRole: PlayerRole = 'p2';
             const updatedRoles = Array.from(new Set([...turnReviewState.readyRoles, incomingRole]));
             if (updatedRoles.includes('p1') && updatedRoles.includes('p2')) {
@@ -473,7 +484,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               set({ turnReviewState: updatedState });
               peerManager.sendMessage({
                 type: 'TURN_REVIEW_UPDATE',
-                payload: { turnReview: updatedState as unknown as Record<string, unknown> },
+                payload: { turnReview: guestReviewView(updatedState) as unknown as Record<string, unknown> },
               });
             }
           }
@@ -513,12 +524,18 @@ export const useGameStore = create<GameStore>((set, get) => {
     decide: (state: GameState) => AIAction,
     stillValid: () => boolean,
     withDialogue: boolean,
+    allowAccuse = true,
   ) => {
     const state = get().gameState;
     if (state.phase !== 'PLAYING_MOVE') return;
     try {
       const action = decide(state);
       if (action.type === 'ACCUSE') {
+        // AFK/covering-guest proxies never make a final accusation.
+        if (!allowAccuse) {
+          get().performWaitInHallway();
+          return;
+        }
         get().performAccusation(action.accusation);
         return;
       }
@@ -814,8 +831,10 @@ export const useGameStore = create<GameStore>((set, get) => {
           peerManager.sendMessage({
             type: 'LOBBY_UPDATE',
             payload: {
-              p1Character: get().hostSelectedCharacter || 'suspect_scarlett',
-              p2Character: get().guestSelectedCharacter || 'suspect_mustard',
+              // null means "not confirmed yet"; the guest must not treat a default
+              // as an actual selection.
+              p1Character: get().hostSelectedCharacter,
+              p2Character: get().guestSelectedCharacter,
               aiCount: get().aiPlayerCount,
             },
           });
@@ -838,6 +857,9 @@ export const useGameStore = create<GameStore>((set, get) => {
           playMode: 'host',
           myPlayerRole: 'p1',
           isConnecting: false,
+          // The host's default character is a real P1 choice; the guest's
+          // default Mustard is not a real P2 choice until they click.
+          hostSelectedCharacter: get().hostSelectedCharacter || 'suspect_scarlett',
         });
         return codeStr;
       } catch (err: unknown) {
@@ -876,10 +898,12 @@ export const useGameStore = create<GameStore>((set, get) => {
         });
 
         // A reconnecting player keeps the host's existing character selection.
-        if (get().gameState.phase === 'LOBBY') {
+        // Only an explicit choice is sent; the default Mustard is not a selection.
+        const chosenCharacter = get().guestSelectedCharacter;
+        if (get().gameState.phase === 'LOBBY' && chosenCharacter) {
           peerManager.sendMessage({
             type: 'GUEST_SELECT_CHAR',
-            payload: { characterId: get().guestSelectedCharacter || 'suspect_mustard' },
+            payload: { characterId: chosenCharacter },
           });
         }
       } catch (err: unknown) {
@@ -943,17 +967,21 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     syncGuestCharacterChoice: (charId: string) => {
-      set({ guestSelectedCharacter: charId });
       const { playMode } = get();
       if (playMode === 'guest') {
+        // Do not set locally: the host may reject a character it already owns.
         peerManager.sendMessage({
           type: 'GUEST_SELECT_CHAR',
           payload: { characterId: charId },
         });
+        return;
       }
+      set({ guestSelectedCharacter: charId });
     },
 
     syncHostCharacterChoice: (charId: string) => {
+      // Store-level guard: a fast click must not overwrite the guest's confirmed pick.
+      if (get().guestSelectedCharacter === charId) return;
       set({ hostSelectedCharacter: charId });
       const { playMode, guestSelectedCharacter, aiPlayerCount } = get();
       if (playMode === 'host') {
@@ -968,7 +996,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     },
 
-    startNewGame: (p1CharacterId, p2CharacterId, locale) => {
+    startNewGame: (p1CharacterId, p2CharacterId, locale, aiCharacterIds) => {
       const { playMode, aiPlayerCount } = get();
       if (playMode === 'guest') return;
       const isSinglePlayer = playMode === 'solo';
@@ -979,6 +1007,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         player2CharacterId: p2CharacterId, 
         locale,
         aiPlayerCount,
+        aiCharacterIds,
         seed,
       });
       
@@ -1312,14 +1341,19 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (get().turnReviewState?.active) return;
 
       if (playMode === 'guest') {
+        // The host only accepts ACTION_END_TURN from PLAYING_ACTION_DONE. Avoid
+        // creating a local review the host will never acknowledge.
+        if (gameState.phase !== 'PLAYING_ACTION_DONE') return;
         peerManager.sendMessage({ type: 'ACTION_END_TURN' });
         const lastLog = gameState.logs[gameState.logs.length - 1];
         set({
           turnReviewState: {
             active: true,
+            reviewId: lastLog?.id ? `review_${lastLog.id}` : `review_${gameState.turnCount}_${Date.now()}`,
             turnNumber: gameState.turnCount,
             lastPlayerName: gameState.players[gameState.currentPlayerIndex]?.name || 'Player',
             summary: lastLog ? lastLog.message : '',
+            summaryLog: lastLog,
             readyRoles: ['p2'],
           },
           selectedRoomId: null,
@@ -1360,9 +1394,11 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       const reviewState: TurnReviewState = {
         active: true,
+        reviewId: lastLog?.id ? `review_${lastLog.id}` : `review_${gameState.turnCount}_${Date.now()}`,
         turnNumber: gameState.turnCount,
         lastPlayerName: lastPlayer?.name || '',
         summary,
+        summaryLog: lastLog,
         readyRoles: initialReadyRoles,
       };
 
@@ -1371,19 +1407,20 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (playMode === 'host') {
         peerManager.sendMessage({
           type: 'TURN_REVIEW_UPDATE',
-          payload: { turnReview: reviewState as unknown as Record<string, unknown> },
+          payload: { turnReview: guestReviewView(reviewState) as unknown as Record<string, unknown> },
         });
       }
     },
 
-    confirmTurnReview: () => {
+    confirmTurnReview: (reviewId) => {
       const { playMode, turnReviewState, myPlayerRole, gameState } = get();
       if (!turnReviewState || !turnReviewState.active) return;
+      if (reviewId && turnReviewState.reviewId !== reviewId) return;
 
       if (playMode === 'guest') {
         peerManager.sendMessage({
           type: 'TURN_REVIEW_CONFIRM',
-          payload: { role: myPlayerRole, turnNumber: turnReviewState.turnNumber },
+          payload: { role: myPlayerRole, turnNumber: turnReviewState.turnNumber, reviewId: turnReviewState.reviewId },
         });
         set({
           turnReviewState: {
@@ -1405,7 +1442,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           set({ turnReviewState: updatedState });
           peerManager.sendMessage({
             type: 'TURN_REVIEW_UPDATE',
-            payload: { turnReview: updatedState as unknown as Record<string, unknown> },
+            payload: { turnReview: guestReviewView(updatedState) as unknown as Record<string, unknown> },
           });
         }
       } else if (playMode === 'local') {
@@ -1549,13 +1586,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     dismissHypothesisVisual: () => {
+      // Dismiss locally only. Broadcasting null would close the guest's private
+      // card reveal before they have read it; each player closes their own modal.
       set({ activeHypothesisVisual: null });
-      if (get().playMode === 'host') {
-        peerManager.sendMessage({
-          type: 'HYPOTHESIS_VISUAL',
-          payload: { visual: null },
-        });
-      }
       setTimeout(() => {
         if (!get().lastSecretClue && !get().turnReviewState?.active) {
           if (get().isAutoPlaying) {
@@ -1584,25 +1617,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       // The host decides when to finish turn review; only the absent guest's actions are covered.
       if (coveringGuest && (turnReviewState?.active || lastSecretClue || activeHypothesisVisual)) return;
 
-      // 0. 턴 검토 대기 중인 경우 자동 확인
-      if (turnReviewState && turnReviewState.active) {
-        get().confirmTurnReview();
-        return;
-      }
+      // 0. 턴 검토는 AFK라도 자동 확인하지 않는다. 리뷰 확인은 플레이어의 몫이다.
+      if (turnReviewState && turnReviewState.active) return;
 
       // 1. 비밀 반증 요청이 온 경우 즉시 첫 번째 카드로 자동 반증
-      if (pendingDisprovePrompt && pendingDisprovePrompt.availableCards.length > 0) {
+      if (gameState.phase === 'WAITING_DISPROVE' && pendingDisprovePrompt && pendingDisprovePrompt.availableCards.length > 0) {
         get().performDisprove(pendingDisprovePrompt.availableCards[0].id);
         return;
       }
 
-      // 2. 팝업이 열려 있는 경우 닫기
-      if (lastSecretClue) {
-        get().dismissSecretClue();
-      }
-      if (activeHypothesisVisual) {
-        get().dismissHypothesisVisual();
-      }
+      // 2. 비공개 단서/가설 모달은 자동으로 닫지 않는다. 플레이어가 확인해야 한다.
+      if (lastSecretClue || activeHypothesisVisual) return;
 
       // 3. 현재 턴 플레이어 확인
       const currentP = gameState.players[gameState.currentPlayerIndex];
@@ -1624,23 +1649,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({ aiMemories: { ...get().aiMemories, [currentP.id]: memory } });
       }
 
-      // 4. 행동 완료 단계: 최종 고발 가능 여부 확인 후 턴 넘기기
+      // 4. 행동 완료 단계: AFK 대리는 턴만 넘긴다. 최종 고발은 탈락 위험이 있으므로
+      //    플레이어가 직접 해야 한다(AI 탐정의 자기 턴 고발은 별도 경로에서 유지).
       if (gameState.phase === 'PLAYING_ACTION_DONE') {
-        if (lastSecretClue) {
-          get().dismissSecretClue();
-          return;
-        }
-        if (activeHypothesisVisual) {
-          get().dismissHypothesisVisual();
-          return;
-        }
-
-        const accusation = shouldAIAccuse(currentP, memory, gameState.turnCount, gameState.maxTurns);
-        if (accusation) {
-          get().performAccusation(accusation);
-        } else {
-          get().performEndTurn();
-        }
+        if (lastSecretClue || activeHypothesisVisual) return;
+        get().performEndTurn();
         return;
       }
 
@@ -1664,7 +1677,17 @@ export const useGameStore = create<GameStore>((set, get) => {
           if (action.type === 'MOVE_AND_SUGGEST') {
             get().performSuggestion({ ...action.suggestion, locationId: currentP.currentRoomId });
           } else {
-            get().performAccusation(action.accusation);
+            // AFK/covering-guest proxies never make a final accusation. Make a
+            // safe fallback suggestion instead of ending the turn from SUGGEST,
+            // which a guest client cannot complete without the host's review.
+            const inHand = new Set(currentP.hand.map(card => card.id));
+            const suspect = SUSPECTS.find(s => !inHand.has(s.id)) ?? SUSPECTS[0];
+            const weapon = WEAPONS.find(w => !inHand.has(w.id)) ?? WEAPONS[0];
+            get().performSuggestion({
+              suspectId: suspect.id,
+              locationId: currentP.currentRoomId,
+              weaponId: weapon.id,
+            });
           }
         } catch (err) {
           console.error('AutoPlay suggest error:', err);
@@ -1675,7 +1698,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       // 6. 이동 단계
       if (gameState.phase === 'PLAYING_MOVE') {
-        playMoveDecision(currentP, decide, stillAutoPlaying, false);
+        playMoveDecision(currentP, decide, stillAutoPlaying, false, false);
         return;
       }
 
@@ -1686,7 +1709,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         get().performRollDice();
 
         setTimeout(() => {
-          if (stillAutoPlaying()) playMoveDecision(currentP, decide, stillAutoPlaying, false);
+          if (stillAutoPlaying()) playMoveDecision(currentP, decide, stillAutoPlaying, false, false);
         }, 1100);
       }
     },

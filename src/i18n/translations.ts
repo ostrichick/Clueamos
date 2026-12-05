@@ -33,6 +33,7 @@ export interface TranslationStrings {
   aiCount5: string;
   aiCountGuestNote: string;
   characterAlreadyChosen: string;
+  characterChosenByP2: string;
   startGame: string;
   playModeLocal: string;
   playModeMulti: string;
@@ -67,6 +68,8 @@ export interface TranslationStrings {
   cardsCount: string;
   viewNotes: string;
   viewMap: string;
+  expandPanel: string;
+  collapsePanel: string;
   newGame: string;
   currentRoom: string;
   adjacentRoomsDesc: string;
@@ -91,12 +94,20 @@ export interface TranslationStrings {
   markUnknown: string;
   markNo: string;
   markYes: string;
+  noteExcluded: string;
+  noteExcludedTag: string;
+  noteConfirmed: string;
+  noteConfirmedTag: string;
+  noteUnknown: string;
+  noteUnknownTag: string;
+  noteEmpty: string;
 
   // Hand & Physical Cards
   secretHand: string;
   showHand: string;
   hideHand: string;
   cardHandTitle: string;
+  handPrivacyNote: string;
   suspectCard: string;
   locationCard: string;
   weaponCard: string;
@@ -112,6 +123,8 @@ export interface TranslationStrings {
   selectSuspect: string;
   selectWeapon: string;
   askQuestionBtn: string;
+  suggestionIncludesOwnCard: string;
+  stayAndSuggest: string;
 
   // Accusation
   finalAccusationBtn: string;
@@ -122,6 +135,12 @@ export interface TranslationStrings {
   accuseWeapon: string;
   cancel: string;
   declareTruth: string;
+  accuseBackgroundHint: string;
+  accuseCombinationLabel: string;
+  accuseConfirmTitle: string;
+  accuseConfirmDesc: string;
+  accuseConfirmBtn: string;
+  accuseConfirmCancel: string;
 
   // Live Logs
   liveLogTitle: string;
@@ -136,6 +155,10 @@ export interface TranslationStrings {
   waitInHallwayDesc: string;
   summonedForQuestioning: string;
   bgmMusic: string;
+  soundOn: string;
+  soundOff: string;
+  languageLabel: string;
+  moreOptions: string;
   notebookSimpleMode: string;
   notebookMatrixMode: string;
   investigationTimeline: string;
@@ -156,6 +179,10 @@ export interface TranslationStrings {
   smartAssistTitle: string;
   smartAssistDesc: string;
   smartClueDisprovedTag: string;
+  smartHintTitle: string;
+  smartHintDirect: string;
+  smartHintIndirect: string;
+  smartHintUnknown: string;
   handBadge: string;
   resetNotes: string;
   caseFileTitle: string;
@@ -180,6 +207,8 @@ export interface TranslationStrings {
   autoPlayingBanner: string;
   autoPlayingDesc: string;
   autoPlayingResume: string;
+  autoReviewPending: string;
+  reviewTimeoutPending: string;
 
   // Turn Review & Deduction Time
   turnReviewTitle: string;
@@ -223,12 +252,17 @@ export interface TranslationStrings {
   rooms: Record<string, { name: string; description: string }>;
   logMessages: {
     start: string;
+    roll: string;
     move: string;
     suggestion: string;
+    summon: string;
     disproved: string;
     noDisprove: string;
     win: string;
     fail: string;
+    wait: string;
+    timeout: string;
+    allEliminated: string;
   };
   aiDialogue: {
     arthur: {
@@ -266,7 +300,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectCharacterSubtitle: 'Player 1 and Player 2 select their characters. 2 AI detectives will join from the remaining pool.',
     player1Choice: 'Player 1 Character',
     player2Choice: 'Player 2 Character',
-    aiDetectivesPreview: 'AI Detectives (Randomly Assigned)',
+    aiDetectivesPreview: 'AI Detectives',
     aiCountTitle: 'Additional AI Detectives',
     aiCountSubtitle: 'Choose how many AI detectives to include alongside the 2 human players (Total: 2 to 6 players)',
     aiCountSubtitleSolo: 'Choose how many AI detectives to challenge in solo mode (Total: 2 to 6 players)',
@@ -278,6 +312,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     aiCount5: '5 AIs (6 Players - Full Party)',
     aiCountGuestNote: 'Set by Host',
     characterAlreadyChosen: 'Chosen by Player 1',
+    characterChosenByP2: 'Chosen by Player 2',
     startGame: 'Start Investigation',
     playModeLocal: 'Single Screen (Pass & Play)',
     playModeMulti: '1. Multiplayer (Host / Join)',
@@ -312,6 +347,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     cardsCount: 'cards',
     viewNotes: 'Deduction Sheet',
     viewMap: 'Hotel Map',
+    expandPanel: 'Expand panel',
+    collapsePanel: 'Collapse panel to see the board',
     newGame: 'New Game',
     currentRoom: 'Current Room',
     adjacentRoomsDesc: 'Roll 2 dice to move to an accessible room',
@@ -335,11 +372,19 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     markUnknown: '?',
     markNo: '✕',
     markYes: '◯',
+    noteExcluded: '✕ Excluded',
+    noteExcludedTag: ' [✕ excluded]',
+    noteConfirmed: '✓ Confirmed',
+    noteConfirmedTag: ' [✓ confirmed]',
+    noteUnknown: '? Unconfirmed',
+    noteUnknownTag: ' [? unconfirmed]',
+    noteEmpty: '- Not marked',
 
     secretHand: "'s Private Hand",
     showHand: 'Show',
     hideHand: 'Hide',
     cardHandTitle: 'My Detective Cards',
+    handPrivacyNote: '🔒 Private to your device. Opponents cannot see these cards.',
     suspectCard: 'SUSPECT',
     locationCard: 'LOCATION',
     weaponCard: 'WEAPON',
@@ -354,6 +399,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectSuspect: 'Suspect',
     selectWeapon: 'Weapon',
     askQuestionBtn: 'Question Other Detectives',
+    suggestionIncludesOwnCard: 'This suggestion includes a card in your hand; that card cannot disprove it.',
+    stayAndSuggest: 'Stay here and make a suggestion',
 
     finalAccusationBtn: 'Final Accusation!',
     accuseTitle: 'Final Accusation',
@@ -363,6 +410,12 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     accuseWeapon: 'Murder Weapon',
     cancel: 'Cancel',
     declareTruth: 'Declare the Truth',
+    accuseBackgroundHint: 'Use the board and notebook behind this window to choose carefully.',
+    accuseCombinationLabel: 'Final accusation:',
+    accuseConfirmTitle: 'Confirm final accusation',
+    accuseConfirmDesc: 'A wrong accusation eliminates you immediately. This cannot be undone.',
+    accuseConfirmBtn: 'Accuse now',
+    accuseConfirmCancel: 'Go back',
 
     liveLogTitle: 'Case Activity Log',
     detectivesListTitle: 'Detectives Roster',
@@ -371,10 +424,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     logFilterDisprove: 'Disprove',
     logFilterAccusation: 'Accusation',
 
-    waitInHallway: 'Wait in Hallway',
-    waitInHallwayDesc: 'Cannot reach any room with this roll. Wait in the corridor and pass turn.',
+    waitInHallway: 'End turn without moving (no suggestion)',
+    waitInHallwayDesc: 'Finish your turn without entering a room. You will not make a suggestion.',
     summonedForQuestioning: 'was summoned for questioning!',
     bgmMusic: 'Noir BGM',
+    soundOn: 'Sound On',
+    soundOff: 'Sound Off',
+    languageLabel: 'Language',
+    moreOptions: 'More options',
     notebookSimpleMode: 'Quick Checklist',
     notebookMatrixMode: 'Detective Matrix',
     investigationTimeline: 'Investigation Timeline & Debrief',
@@ -394,6 +451,10 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     smartAssistTitle: 'Smart Clue Assist',
     smartAssistDesc: 'Auto-marks your hand and flags clues disproved by other detectives',
     smartClueDisprovedTag: 'Disproved',
+    smartHintTitle: 'AI Deduction Briefing',
+    smartHintDirect: '🔍 [Direct clue] {responder} showed you [{card}].',
+    smartHintIndirect: '💡 [Deduction] {responder} disproved {asker} → holds at least 1 of [{cards}].',
+    smartHintUnknown: 'Someone',
     handBadge: 'HAND',
     resetNotes: 'Clear Notes',
     caseFileTitle: 'Confidential Murder Case File',
@@ -411,12 +472,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     backToBoard: 'Back to Board',
 
     afkWarningTitle: 'Inactivity Warning',
-    afkWarningDesc: 'No action for 1 minute. AI will take over your turn in 30 seconds.',
+    afkWarningDesc: 'No action for 2 minutes. AI will take over your turn in 1 minute.',
     afkSecondsRemaining: 'seconds left',
     afkImHere: "I'm Here! (OK)",
     autoPlayingBanner: 'AI Auto-Play Active (AFK)',
     autoPlayingDesc: 'AI is automatically making moves on your behalf while you are away.',
     autoPlayingResume: 'Resume Control (OK)',
+    autoReviewPending: 'AFK auto-play will confirm this review in 15 seconds.',
+    reviewTimeoutPending: 'If no one confirms within 90 seconds, the next turn will start automatically.',
 
     turnReviewTitle: 'Turn Review & Deduction Time',
     turnReviewSubtitle: 'Review clues and update your detective notebook. The next turn will begin when all players are ready.',
@@ -486,12 +549,17 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     },
     logMessages: {
       start: 'The murder has taken place. The investigation at Grand Velvet Hotel begins.',
-      move: 'moved to',
-      suggestion: 'asks:',
-      disproved: 'secretly showed 1 card to disprove the claim.',
+      roll: '🎲 {name} rolled [{d1}, {d2}] = {value}! ({count} destinations reachable)',
+      move: '{name} moved to [{room}].',
+      suggestion: '{asker} suggests: "{suspect} in the {location} with the {weapon}."',
+      summon: '🚨 [Summoned] {name} was summoned to the {location} for questioning!',
+      disproved: '{responder} secretly showed 1 clue to {asker} to disprove the claim.',
       noDisprove: 'Nobody could disprove this hypothesis! (Very close to truth)',
-      win: '🎉 [Case Solved!] discovered the truth and won!',
-      fail: '❌ accusation was wrong! Eliminated from investigation.',
+      win: '🎉 [Case Solved!] {name} revealed the truth and won!',
+      fail: '❌ {name} accusation was incorrect! Eliminated from investigation.',
+      wait: '🚶 {name} waited in the hallway.',
+      timeout: 'Time out: The storm cleared and the murderer slipped away.',
+      allEliminated: 'All detectives failed their deductions. The culprit escaped.',
     },
     aiDialogue: {
       arthur: {
@@ -562,7 +630,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectCharacterSubtitle: 'El Jugador 1 y el Jugador 2 eligen a sus personajes. 2 detectives de IA se unirán del grupo restante.',
     player1Choice: 'Personaje del Jugador 1',
     player2Choice: 'Personaje del Jugador 2',
-    aiDetectivesPreview: 'Detectives de IA (Asignados al azar)',
+    aiDetectivesPreview: 'Detectives de IA',
     aiCountTitle: 'Detectives de IA Adicionales',
     aiCountSubtitle: 'Elige cuántos detectives de IA agregar junto a los 2 jugadores humanos (Total: 2 a 6 jugadores)',
     aiCountSubtitleSolo: 'Elige cuántos detectives de IA desafiar en solitario (Total: 2 a 6 jugadores)',
@@ -574,6 +642,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     aiCount5: '5 IA (6 Jugadores - Mansión Completa)',
     aiCountGuestNote: 'Configurado por el Anfitrión',
     characterAlreadyChosen: 'Elegido por Jugador 1',
+    characterChosenByP2: 'Elegido por Jugador 2',
     startGame: 'Iniciar Investigación',
     playModeLocal: 'Una Pantalla (Pass & Play)',
     playModeMulti: '1. Multijugador (Crear / Unirse)',
@@ -608,6 +677,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     cardsCount: 'cartas',
     viewNotes: 'Cuaderno de Deducción',
     viewMap: 'Mapa del Hotel',
+    expandPanel: 'Expandir panel',
+    collapsePanel: 'Contraer panel para ver el tablero',
     newGame: 'Nueva Partida',
     currentRoom: 'Habitación Actual',
     adjacentRoomsDesc: 'Lanza 2 dados para moverte a una habitación accesible',
@@ -631,11 +702,19 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     markUnknown: '?',
     markNo: '✕',
     markYes: '◯',
+    noteExcluded: '✕ Excluido',
+    noteExcludedTag: ' [✕ excluido]',
+    noteConfirmed: '✓ Confirmado',
+    noteConfirmedTag: ' [✓ confirmado]',
+    noteUnknown: '? Sin confirmar',
+    noteUnknownTag: ' [? sin confirmar]',
+    noteEmpty: '- Sin marcar',
 
     secretHand: 'Mano Privada de',
     showHand: 'Mostrar',
     hideHand: 'Ocultar',
     cardHandTitle: 'Mis Cartas de Detective',
+    handPrivacyNote: '🔒 Privado en tu dispositivo. Tus oponentes no pueden ver estas cartas.',
     suspectCard: 'SOSPECHOSO',
     locationCard: 'LUGAR',
     weaponCard: 'ARMA',
@@ -650,6 +729,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectSuspect: 'Sospechoso',
     selectWeapon: 'Arma',
     askQuestionBtn: 'Interrogar a los Detectives',
+    suggestionIncludesOwnCard: 'Esta hipótesis incluye una carta de tu mano; esa carta no puede refutarla.',
+    stayAndSuggest: 'Quedarse aquí y proponer una hipótesis',
 
     finalAccusationBtn: '¡Acusación Final!',
     accuseTitle: 'Acusación Definitiva',
@@ -659,6 +740,12 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     accuseWeapon: 'Arma Homicida',
     cancel: 'Cancelar',
     declareTruth: 'Declarar la Verdad',
+    accuseBackgroundHint: 'Usa el tablero y el cuaderno detrás de esta ventana para elegir con cuidado.',
+    accuseCombinationLabel: 'Acusación final:',
+    accuseConfirmTitle: 'Confirmar acusación final',
+    accuseConfirmDesc: 'Una acusación incorrecta te elimina de inmediato. No se puede deshacer.',
+    accuseConfirmBtn: 'Acusar ahora',
+    accuseConfirmCancel: 'Volver',
 
     liveLogTitle: 'Registro de Actividad',
     detectivesListTitle: 'Detectives del Caso',
@@ -667,10 +754,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     logFilterDisprove: 'Refutación',
     logFilterAccusation: 'Acusación',
 
-    waitInHallway: 'Esperar en el Pasillo',
-    waitInHallwayDesc: 'No alcanzas ninguna habitación con esta tirada. Espera en el pasillo.',
+    waitInHallway: 'Terminar turno sin moverse (sin hipótesis)',
+    waitInHallwayDesc: 'Termina el turno sin entrar en una habitación. No podrás proponer una hipótesis.',
     summonedForQuestioning: '¡fue convocado para interrogatorio!',
     bgmMusic: 'Música Noir',
+    soundOn: 'Sonido activado',
+    soundOff: 'Sonido desactivado',
+    languageLabel: 'Idioma',
+    moreOptions: 'Más opciones',
     notebookSimpleMode: 'Lista Rápida',
     notebookMatrixMode: 'Matriz Detective',
     investigationTimeline: 'Línea de Tiempo del Caso',
@@ -690,6 +781,10 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     smartAssistTitle: 'Asistente de Pistas',
     smartAssistDesc: 'Marca automáticamente tu mano y resalta pistas desmentidas por otros detectives',
     smartClueDisprovedTag: 'Desmentido',
+    smartHintTitle: 'Informe de deducción IA',
+    smartHintDirect: '🔍 [Pista directa] {responder} te mostró [{card}].',
+    smartHintIndirect: '💡 [Deducción] {responder} refutó a {asker} → tiene al menos 1 de [{cards}].',
+    smartHintUnknown: 'Alguien',
     handBadge: 'MANO',
     resetNotes: 'Borrar Notas',
     caseFileTitle: 'Expediente Confidencial del Asesinato',
@@ -707,12 +802,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     backToBoard: 'Volver al Tablero',
 
     afkWarningTitle: 'Aviso de Inactividad',
-    afkWarningDesc: 'Sin acción durante 1 minuto. La IA jugará tu turno en 30 segundos.',
+    afkWarningDesc: 'Sin acción durante 2 minutos. La IA jugará tu turno en 1 minuto.',
     afkSecondsRemaining: 'segundos restantes',
     afkImHere: '¡Sigo aquí! (OK)',
     autoPlayingBanner: 'IA en Juego Automático (Ausente)',
     autoPlayingDesc: 'La IA está jugando por ti mientras estás ausente.',
     autoPlayingResume: 'Retomar Control (OK)',
+    autoReviewPending: 'El juego automático por inactividad confirmará esta revisión en 15 segundos.',
+    reviewTimeoutPending: 'Si nadie confirma en 90 segundos, el siguiente turno comenzará automáticamente.',
 
     turnReviewTitle: 'Revisión de Turno y Cuaderno',
     turnReviewSubtitle: 'Revisa las pistas y anota en tu cuaderno. El próximo turno comenzará cuando todos estén listos.',
@@ -782,12 +879,17 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     },
     logMessages: {
       start: 'El crimen ha ocurrido. Comienza la investigación en el Hotel Grand Velvet.',
-      move: 'se movió a',
-      suggestion: 'pregunta:',
-      disproved: 'mostró secretamente 1 carta para refutar la hipótesis.',
+      roll: '🎲 ¡{name} tiró [{d1}, {d2}] = {value}! ({count} destinos alcanzables)',
+      move: '{name} se movió a [{room}].',
+      suggestion: '{asker} sugiere: "{suspect} en {location} con {weapon}."',
+      summon: '🚨 [Citado] ¡{name} fue citado a {location} para interrogatorio!',
+      disproved: '{responder} mostró en secreto 1 pista a {asker} para refutar la hipótesis.',
       noDisprove: '¡Nadie pudo refutar esta hipótesis! (Muy cerca de la verdad)',
-      win: '🎉 [¡Caso Resuelto!] descubrió la verdad y ganó.',
-      fail: '❌ falló en su acusación. ¡Queda fuera del caso!',
+      win: '🎉 [¡Caso Resuelto!] ¡{name} reveló la verdad y ganó!',
+      fail: '❌ ¡La acusación de {name} fue incorrecta! Eliminado de la investigación.',
+      wait: '🚶 {name} esperó en el pasillo.',
+      timeout: 'Se acabó el tiempo: la tormenta amainó y el asesino escapó.',
+      allEliminated: 'Todos los detectives fallaron. El culpable escapó.',
     },
     aiDialogue: {
       arthur: {
@@ -858,7 +960,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectCharacterSubtitle: '플레이어 1과 2가 각자의 용의자 캐릭터를 선택합니다. 남은 캐릭터 중 2명은 AI 탐정으로 자동 합류합니다.',
     player1Choice: '플레이어 1 캐릭터',
     player2Choice: '플레이어 2 캐릭터',
-    aiDetectivesPreview: 'AI 탐정 (남은 캐릭터 중 자동 배정)',
+    aiDetectivesPreview: 'AI 탐정',
     aiCountTitle: 'AI 탐정 인원 설정',
     aiCountSubtitle: '두 명의 사람 플레이어 외에 참가할 AI 탐정 수를 설정하세요 (총 2~6인 플레이)',
     aiCountSubtitleSolo: '혼자서 상대할 AI 탐정 수를 설정하세요 (총 2~6인 플레이)',
@@ -870,6 +972,7 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     aiCount5: '5명 (총 6인 풀파티)',
     aiCountGuestNote: '방장이 설정 중',
     characterAlreadyChosen: '플레이어 1 선택 완료',
+    characterChosenByP2: '플레이어 2 선택 완료',
     startGame: '사건 수사 시작',
     playModeLocal: '한 화면에서 플레이 (Pass & Play)',
     playModeMulti: '1. 멀티 플레이 (방 만들기 / 참여)',
@@ -904,6 +1007,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     cardsCount: '장',
     viewNotes: '추리 수첩 보기',
     viewMap: '호텔 맵 보기',
+    expandPanel: '패널 펼치기',
+    collapsePanel: '보드 보기 위해 패널 접기',
     newGame: '새 게임',
     currentRoom: '현재 방',
     adjacentRoomsDesc: '주사위 2개를 굴려 나온 눈금 이하의 방으로 이동하세요',
@@ -927,11 +1032,19 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     markUnknown: '?',
     markNo: '✕',
     markYes: '◯',
+    noteExcluded: '✕ 제외됨',
+    noteExcludedTag: ' [✕ 제외]',
+    noteConfirmed: '✓ 확정',
+    noteConfirmedTag: ' [✓ 확정]',
+    noteUnknown: '? 미확인',
+    noteUnknownTag: ' [? 미확인]',
+    noteEmpty: '- 미작성',
 
     secretHand: '의 비공개 손패',
     showHand: '확인하기',
     hideHand: '가리기',
     cardHandTitle: '내 수사 카드 보관함',
+    handPrivacyNote: '🔒 내 기기에만 표시됩니다. 상대는 이 카드를 볼 수 없습니다.',
     suspectCard: '용의자',
     locationCard: '살인 장소',
     weaponCard: '범행 도구',
@@ -946,6 +1059,8 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     selectSuspect: '용의자 선택',
     selectWeapon: '도구 선택',
     askQuestionBtn: '탐정들에게 이 가설 질문하기',
+    suggestionIncludesOwnCard: '내 손패 카드가 포함되어 있습니다. 그 카드로는 반증될 수 없습니다.',
+    stayAndSuggest: '이 방에 머물며 가설 제기',
 
     finalAccusationBtn: '최종 고발!',
     accuseTitle: '최종 사건 고발 (Accusation)',
@@ -955,6 +1070,12 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     accuseWeapon: '흉기 / 도구',
     cancel: '취소',
     declareTruth: '진실 선언하기',
+    accuseBackgroundHint: '뒤 배경의 보드판과 추리 수첩을 보면서 신중하게 용의자/장소/흉기를 선택하세요.',
+    accuseCombinationLabel: '최종 지목 조합:',
+    accuseConfirmTitle: '최종 고발 확인',
+    accuseConfirmDesc: '오답이면 즉시 탈락하며 되돌릴 수 없습니다. 정말 고발하시겠습니까?',
+    accuseConfirmBtn: '지금 고발합니다',
+    accuseConfirmCancel: '돌아가기',
 
     liveLogTitle: '실시간 사건 수사 일지',
     detectivesListTitle: '탐정 수사관 현황',
@@ -963,10 +1084,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     logFilterDisprove: '반증',
     logFilterAccusation: '고발',
 
-    waitInHallway: '복도에서 대기 (턴 넘기기)',
-    waitInHallwayDesc: '주사위 눈금이 부족하여 들어갈 수 있는 방이 없습니다. 복도에서 대기하고 턴을 넘기세요.',
+    waitInHallway: '이동하지 않고 턴 종료 (가설 없음)',
+    waitInHallwayDesc: '방에 들어가지 않고 턴을 종료합니다. 이번 턴에는 가설을 제기할 수 없습니다.',
     summonedForQuestioning: '님이 알리바이 심문을 위해 해당 방으로 소환되었습니다!',
     bgmMusic: '미스터리 BGM',
+    soundOn: '소리 켜기',
+    soundOff: '소리 끄기',
+    languageLabel: '언어',
+    moreOptions: '더보기',
     notebookSimpleMode: '간편 체크리스트',
     notebookMatrixMode: '정통 탐정 시트',
     investigationTimeline: '사건 수사 타임라인 복기',
@@ -986,6 +1111,10 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     smartAssistTitle: '스마트 단서 어시스트',
     smartAssistDesc: '내 손패를 자동 표시하고 다른 탐정들의 반증 기록을 단서 태그로 각인합니다',
     smartClueDisprovedTag: '반증됨',
+    smartHintTitle: 'AI 연역 추리 보조 브리핑',
+    smartHintDirect: '🔍 [직접 확인] {responder}님이 당신에게 [{card}] 카드를 보여주었습니다.',
+    smartHintIndirect: '💡 [연역 단서] {responder}님이 {asker}님의 질문에 반증함 → [{cards}] 중 최소 1장 보유',
+    smartHintUnknown: '누군가',
     handBadge: '내 손패',
     resetNotes: '메모 초기화',
     caseFileTitle: '극비 살인 사건 봉투 (CONFIDENTIAL)',
@@ -1003,12 +1132,14 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     backToBoard: '보드판으로 돌아가기',
 
     afkWarningTitle: '자리 비움 감지',
-    afkWarningDesc: '1분 동안 조작이 없습니다. 30초 후 AI가 대신 턴을 진행합니다.',
+    afkWarningDesc: '2분 동안 조작이 없습니다. 1분 후 AI가 대신 턴을 진행합니다.',
     afkSecondsRemaining: '초 남음',
     afkImHere: '🙋 저 여기 있어요! (OK)',
     autoPlayingBanner: '🤖 AI 대리 플레이 중 (자리 비움)',
     autoPlayingDesc: '자리를 비우셔서 AI가 대신 행동을 진행하고 있습니다.',
     autoPlayingResume: '🎮 제어권 되찾기 (OK)',
+    autoReviewPending: '자리 비움 대리 플레이가 15초 후 이 리뷰를 확인합니다.',
+    reviewTimeoutPending: '90초 동안 확인이 없으면 다음 턴이 자동으로 시작됩니다.',
 
     turnReviewTitle: '턴 수사 정리 및 추리 시간',
     turnReviewSubtitle: '상황과 단서를 확인하고 수첩을 작성하세요. 모든 플레이어가 확인하면 다음 턴이 시작됩니다.',
@@ -1078,12 +1209,17 @@ export const translations: Record<SupportedLocale, TranslationStrings> = {
     },
     logMessages: {
       start: '사건이 발생했습니다. 그랜드 벨벳 호텔의 조사가 시작됩니다.',
-      move: '님이 다음 장소로 이동했습니다:',
-      suggestion: '님의 질문:',
-      disproved: '님이 증거 1장을 은밀히 제시하여 반증했습니다.',
+      roll: '🎲 {name} 주사위 [{d1}, {d2}] = {value}! (도달 가능한 방 {count}곳)',
+      move: '{name} 님이 [{room}](으)로 이동했습니다.',
+      suggestion: '{asker} 님의 가설: "{suspect} / {location} / {weapon}"',
+      summon: '🚨 [소환] {name} 님이 {location}(으)로 소환되었습니다!',
+      disproved: '{responder} 님이 {asker} 님에게 단서 1장을 은밀히 제시해 반증했습니다.',
       noDisprove: '아무도 이 가설을 반증하지 못했습니다! (정답에 매우 근접)',
-      win: '🎉 [사건 해결!] 진실을 밝혀내어 승리했습니다!',
-      fail: '❌ 최종 고발이 빗나갔습니다! 현장에서 배제됩니다.',
+      win: '🎉 [사건 해결!] {name} 님이 진실을 밝혀내고 승리했습니다!',
+      fail: '❌ {name} 님의 고발이 빗나갔습니다! 수사에서 배제됩니다.',
+      wait: '🚶 {name} 님이 복도에서 대기했습니다.',
+      timeout: '시간 초과: 폭풍이 걷히고 범인이 사라졌습니다.',
+      allEliminated: '모든 탐정이 추리에 실패했습니다. 범인이 도망쳤습니다.',
     },
     aiDialogue: {
       arthur: {

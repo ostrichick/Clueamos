@@ -314,7 +314,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               )}
               {turnReview && turnReview.active && (
                 <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/40 font-bold font-mono">
-                  Round {turnReview.turnNumber}
+                  {t.round} {turnReview.turnNumber}
                 </span>
               )}
             </div>
@@ -502,7 +502,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 }}
                 onMouseLeave={() => setPreviewTargetRoomId(null)}
                 onClick={() => {
-                  if (isAccessible && !isCurrent) {
+                  // Staying in the current room is a legal Clue move: it lets the
+                  // player make a suggestion without walking to another room.
+                  if (isAccessible) {
                     handleRoomClick(roomId);
                   }
                 }}
@@ -516,7 +518,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   roomConfig.theme.bgColor
                 } ${roomConfig.theme.borderColor} ${
                   isCurrent
-                    ? 'ring-4 ring-amber-400 shadow-2xl shadow-amber-500/30 border-amber-400'
+                    ? `ring-4 ring-amber-400 shadow-2xl shadow-amber-500/30 border-amber-400 ${isAccessible ? 'cursor-pointer hover:scale-[1.01]' : ''}`
                     : isAccessible
                       ? 'ring-4 ring-emerald-400/90 shadow-[0_0_20px_rgba(52,211,153,0.4)] border-emerald-400 cursor-pointer hover:scale-[1.01] z-20 animate-pulse'
                       : 'opacity-85'
@@ -569,6 +571,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 {isAccessible && !isCurrent && (
                   <div className="my-auto py-1 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] sm:text-xs text-center shadow-lg transition-colors flex items-center justify-center gap-1 z-20">
                     <span>{t.clickToEnter}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </div>
+                )}
+                {isAccessible && isCurrent && (
+                  <div className="my-auto py-1 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] sm:text-xs text-center shadow-lg transition-colors flex items-center justify-center gap-1 z-20">
+                    <span>{t.stayAndSuggest}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 )}
@@ -650,6 +658,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             myPlayerRole={myPlayerRole}
             playMode={playMode}
             isAutoPlaying={isAutoPlaying}
+            players={players}
+            locale={locale}
             t={t}
           />
         </div>

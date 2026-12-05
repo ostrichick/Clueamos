@@ -36,6 +36,9 @@ export const AskHypothesisPanel: React.FC<AskHypothesisPanelProps> = ({
   const activeWeapon = (getEffectiveCardStatus(selectedWeapon).mark === 'NO')
     ? (WEAPONS.find(w => getEffectiveCardStatus(w.id).mark !== 'NO')?.id || selectedWeapon)
     : selectedWeapon;
+  const includesOwnCard =
+    getEffectiveCardStatus(activeSuspect).tag.includes(t.handBadge) ||
+    getEffectiveCardStatus(activeWeapon).tag.includes(t.handBadge);
 
   return (
     <div className="bg-gradient-to-r from-amber-950/40 via-slate-900/95 to-amber-950/40 border-2 border-amber-500/60 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-xl shadow-amber-500/15 animate-in fade-in slide-in-from-top-2 duration-300">
@@ -130,6 +133,12 @@ export const AskHypothesisPanel: React.FC<AskHypothesisPanelProps> = ({
           </button>
         ))}
       </div>
+
+      {includesOwnCard && (
+        <p className="text-[10px] leading-relaxed text-amber-300/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+          ⚠️ {t.suggestionIncludesOwnCard}
+        </p>
+      )}
 
       <div className="flex gap-2 justify-end mt-1 pt-2 border-t border-slate-800/80">
         <button

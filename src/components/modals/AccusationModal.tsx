@@ -48,6 +48,7 @@ export const AccusationModal: React.FC<AccusationModalProps> = ({
   const [suspect, setSuspect] = useState(initialSuspect);
   const [location, setLocation] = useState(initialLocation);
   const [weapon, setWeapon] = useState(initialWeapon);
+  const [confirming, setConfirming] = useState(false);
 
   if (!isOpen) return null;
 
@@ -78,7 +79,7 @@ export const AccusationModal: React.FC<AccusationModalProps> = ({
         {/* 무블러 투명 안내: 배경의 보드와 수첩을 보면서 지목 가능 */}
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-amber-300/90 font-medium">
           <Eye className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>뒤 배경의 보드판과 추리 수첩을 보면서 신중하게 용의자/장소/흉기를 선택하세요.</span>
+          <span>{t.accuseBackgroundHint}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -214,28 +215,51 @@ export const AccusationModal: React.FC<AccusationModalProps> = ({
 
         {/* 선택한 최종 고발 요약 */}
         <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-2xl flex items-center justify-between text-xs">
-          <span className="text-slate-400 font-medium">최종 지목 조합:</span>
+          <span className="text-slate-400 font-medium">{t.accuseCombinationLabel}</span>
           <span className="text-amber-300 font-bold">
             👤 {getCardName(suspect)} / 📍 {getRoomName(location)} / 🔪 {getCardName(weapon)}
           </span>
         </div>
 
-        <div className="flex gap-3 justify-end mt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            {t.cancel}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDeclare({ suspectId: suspect, locationId: location, weaponId: weapon })}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white text-xs font-black tracking-wide transition-all shadow-lg shadow-rose-900/40 active:scale-95 cursor-pointer border border-rose-400/50"
-          >
-            {t.declareTruth}
-          </button>
-        </div>
+        {confirming ? (
+          <div className="rounded-2xl border-2 border-rose-500/70 bg-rose-950/40 p-3.5 flex flex-col gap-2">
+            <div className="text-sm font-black text-rose-200">{t.accuseConfirmTitle}</div>
+            <p className="text-[11px] leading-relaxed text-rose-100/90">{t.accuseConfirmDesc}</p>
+            <div className="flex gap-2 justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {t.accuseConfirmCancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeclare({ suspectId: suspect, locationId: location, weaponId: weapon })}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white text-xs font-black tracking-wide transition-all shadow-lg shadow-rose-900/40 active:scale-95 cursor-pointer border border-rose-400/50"
+              >
+                {t.accuseConfirmBtn}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-3 justify-end mt-1">
+            <button
+              type="button"
+              onClick={() => { setConfirming(false); onClose(); }}
+              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white text-xs font-black tracking-wide transition-all shadow-lg shadow-rose-900/40 active:scale-95 cursor-pointer border border-rose-400/50"
+            >
+              {t.declareTruth}
+            </button>
+          </div>
+        )}
     </DraggableModalShell>
   );
 };

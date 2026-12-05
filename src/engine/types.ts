@@ -62,6 +62,17 @@ export interface LogMetadata {
   locationId?: string;
   weaponId?: string;
   shownCardId?: string;
+  /** Generic actor for roll/move/wait/accusation logs. */
+  actorId?: string;
+  roomId?: string;
+  summonedId?: string;
+  dice?: [number, number];
+  diceValue?: number;
+  reachableCount?: number;
+  /** win/lose for accusation logs. */
+  result?: 'win' | 'fail';
+  reason?: 'timeout' | 'all_eliminated';
+  kind?: 'roll' | 'wait' | 'summon';
 }
 
 export interface LogEntry {

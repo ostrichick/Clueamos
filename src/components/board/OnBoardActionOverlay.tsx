@@ -11,8 +11,10 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import { type TranslationStrings } from '@/i18n/translations';
+import { type SupportedLocale, type TranslationStrings } from '@/i18n/translations';
 import { type TurnReviewState, type PlayMode, type PlayerRole } from '@/store/useGameStore';
+import { type Player } from '@/engine/types';
+import { formatLog } from '@/i18n/logFormatter';
 import { sounds } from '@/utils/sounds';
 
 export interface OnBoardActionOverlayProps {
@@ -28,6 +30,8 @@ export interface OnBoardActionOverlayProps {
   myPlayerRole?: PlayerRole;
   playMode?: PlayMode;
   isAutoPlaying?: boolean;
+  players: Player[];
+  locale: SupportedLocale;
 
   t: TranslationStrings;
 }
@@ -42,6 +46,8 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
   myPlayerRole,
   playMode = 'local',
   isAutoPlaying = false,
+  players,
+  locale,
   t,
 }) => {
   const [isMinimized, setIsMinimized] = useState(false);
@@ -53,6 +59,9 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
 
   const isMultiplayer = playMode === 'host' || playMode === 'guest';
   const isMyRoleReady = Boolean(turnReview?.readyRoles?.includes(myPlayerRole || 'p1'));
+  const reviewSummary = turnReview?.summaryLog
+    ? formatLog(turnReview.summaryLog, t, players, locale)
+    : turnReview?.summary;
 
   const handleEndTurn = () => {
     sounds.playMove();
@@ -69,7 +78,70 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
     onOpenAccuse?.();
   };
 
-  // 1. 최소화(접기) 모드: 보드 하단에 컴팩트 플로팅 독으로 렌더링
+  // 1. 턴 리뷰: 화면 하단 고정 패널. 보드 안쪽 absolute 배치를 쓰면
+  //    630px 뷰포트에서 확인 버튼이 화면 밖으로 밀리므로 뷰포트 기준으로 고정한다.
+  if (isReviewActive && turnReview) {
+    return (
+      <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none">
+        <div className="pointer-events-auto mx-auto w-full max-w-2xl bg-[#18120f]/98 border-2 border-emerald-500/60 rounded-2xl p-3.5 sm:p-4 shadow-2xl shadow-black/80 backdrop-blur-md flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpenCheck className="w-5 h-5 text-emerald-300 shrink-0" />
+              <span className="font-serif font-black text-sm text-emerald-300 truncate">{t.turnReviewTitle}</span>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
+                {t.round} {turnReview.turnNumber}
+              </span>
+            </div>
+            {isMultiplayer && (
+              <div className="hidden sm:flex items-center gap-1.5 text-[10px] shrink-0">
+                <span className={`px-2 py-0.5 rounded-full border font-bold ${turnReview.readyRoles.includes('p1') ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}`}>
+                  {turnReview.readyRoles.includes('p1') ? t.turnReviewP1Ready : t.turnReviewP1Writing}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full border font-bold ${turnReview.readyRoles.includes('p2') ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}`}>
+                  {turnReview.readyRoles.includes('p2') ? t.turnReviewP2Ready : t.turnReviewP2Writing}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {reviewSummary && (
+            <p className="text-[11px] sm:text-xs text-slate-200 leading-snug bg-black/40 px-3 py-1.5 rounded-xl border border-slate-800/80 line-clamp-2">
+              📢 {reviewSummary}
+            </p>
+          )}
+
+          {isAutoPlaying && !isMyRoleReady && (
+            <p className="text-[10px] text-amber-300/90 text-center">
+              🤖 {t.autoReviewPending}
+            </p>
+          )}
+          {isMultiplayer && !isAutoPlaying && !isMyRoleReady && (
+            <p className="text-[10px] text-slate-400/90 text-center">
+              ⏳ {t.reviewTimeoutPending}
+            </p>
+          )}
+          {isMultiplayer && isMyRoleReady ? (
+            <div className="w-full py-2.5 px-4 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center gap-2">
+              <Clock className="w-4 h-4 text-amber-400 animate-spin" />
+              <span>{t.turnReviewWaitingPeer}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConfirmReview}
+              className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide transition-all active:scale-95 shadow-xl shadow-emerald-500/30 flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
+            >
+              <BookOpenCheck className="w-4 h-4" />
+              <span>{t.turnReviewConfirmBtn}</span>
+              <Sparkles className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 2. 최소화(접기) 모드: 보드 하단에 컴팩트 플로팅 독으로 렌더링
   if (isMinimized) {
     return (
       <div className="absolute inset-x-2 bottom-2 z-30 flex items-center justify-center pointer-events-none">
@@ -116,7 +188,7 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
           <button
             type="button"
             onClick={() => setIsMinimized(false)}
-            title="보드 패널 펼치기 (Expand)"
+            title={t.expandPanel}
             className="p-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs flex items-center justify-center cursor-pointer active:scale-95"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -135,7 +207,7 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
         <button
           type="button"
           onClick={() => setIsMinimized(true)}
-          title="보드 보기 위해 패널 접기 (Peek board)"
+          title={t.collapsePanel}
           className="absolute top-3 right-3 text-amber-300/70 hover:text-amber-200 p-1.5 rounded-lg hover:bg-amber-500/20 border border-amber-500/20 cursor-pointer transition-colors"
         >
           <Minimize2 className="w-4 h-4" />
@@ -156,13 +228,13 @@ export const OnBoardActionOverlay: React.FC<OnBoardActionOverlayProps> = ({
                   {t.turnReviewTitle}
                 </span>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-200">
-                  Round {turnReview.turnNumber}
+                  {t.round} {turnReview.turnNumber}
                 </span>
               </div>
 
-              {turnReview.summary && (
+              {reviewSummary && (
                 <p className="text-xs text-slate-200 font-medium leading-snug bg-black/40 px-3 py-1.5 rounded-xl border border-slate-800/80 w-full mt-1 line-clamp-2">
-                  📢 {turnReview.summary}
+                  📢 {reviewSummary}
                 </p>
               )}
 

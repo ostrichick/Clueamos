@@ -23,6 +23,9 @@ interface LobbyScreenProps {
   setPlayMode: (mode: PlayMode) => void;
   effectiveP1: string;
   effectiveP2: string;
+  /** Confirmed choices only; defaults are not reservations. */
+  hostSelectedCharacter: string | null;
+  guestSelectedCharacter: string | null;
   handleSelectP1: (charId: string) => void;
   handleSelectP2: (charId: string) => void;
   roomCode: string | null;
@@ -54,6 +57,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   setPlayMode,
   effectiveP1,
   effectiveP2,
+  hostSelectedCharacter,
+  guestSelectedCharacter,
   handleSelectP1,
   handleSelectP2,
   roomCode,
@@ -81,7 +86,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     : SUSPECTS.filter(s => s.id !== effectiveP1 && s.id !== effectiveP2);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-amber-500 relative">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 pb-40 sm:p-6 sm:pb-36 selection:bg-amber-500 relative">
       {/* 우측 상단 언어 선택 버튼 */}
       <div className="absolute top-6 right-6 flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 px-3 py-1.5 rounded-2xl backdrop-blur-md shadow-lg z-20">
         <Languages className="w-4 h-4 text-amber-400" />
@@ -321,14 +326,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
 
           {/* 6명 용의자 캐릭터 선택 그리드 카드 (대형 고화질 초상화) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3.5">
             {SUSPECTS.map(s => {
               const profile = CHARACTER_PROFILES[s.id];
               const isP1 = effectiveP1 === s.id;
               const isP2 = effectiveP2 === s.id;
               
               const isSelected = playMode === 'guest' ? isP2 : isP1;
-              const isDisabled = playMode === 'guest' ? isP1 : (playMode === 'host' && isP2);
+              // Only a confirmed choice locks a card. The default P2 character is
+              // not reserved before Player 2 actually picks it.
+              const isP1Locked = playMode === 'guest' && hostSelectedCharacter === s.id;
+              const isP2Locked = playMode === 'host' && guestSelectedCharacter === s.id;
+              const isDisabled = isP1Locked || isP2Locked;
 
               return (
                 <div
@@ -353,7 +362,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   }`}
                 >
                   {/* 대형 초상화 이미지 뷰 */}
-                  <div className="relative w-full h-44 sm:h-48 rounded-xl overflow-hidden bg-slate-950 border border-slate-700/60 shadow-inner">
+                  <div className="relative w-full h-32 sm:h-44 md:h-48 rounded-xl overflow-hidden bg-slate-950 border border-slate-700/60 shadow-inner">
                     <Image
                       src={profile.portraitUrl}
                       alt={getCardName(s.id)}
@@ -384,7 +393,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     {isDisabled && (
                       <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 text-center">
                         <span className="text-xs text-amber-300 font-bold bg-slate-900/90 px-2.5 py-1 rounded-lg border border-amber-500/30">
-                          🔒 {t.characterAlreadyChosen}
+                          🔒 {isP1Locked ? t.characterAlreadyChosen : t.characterChosenByP2}
                         </span>
                       </div>
                     )}
@@ -495,42 +504,47 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
 
-        {/* 시작 버튼: 호스트/로컬은 시작 버튼, 게스트는 대기 안내 */}
-        {playMode === 'guest' ? (
-          <div className="w-full py-4 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 font-bold text-sm text-center flex items-center justify-center gap-2 animate-pulse">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-            <span>{locale === 'ko' ? '방장(플레이어 1)이 게임을 시작하기를 기다리고 있습니다...' : 'Waiting for Player 1 to start the investigation...'}</span>
-          </div>
-        ) : (
-          <div className="w-full flex flex-col items-center gap-2">
-            <button
-              disabled={playMode === 'host' && !isConnected}
-              onClick={handleStartGame}
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-amber-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-            >
-              <span>{t.startGame}</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-            {playMode === 'host' && !isConnected && (
-              <p className="text-[11px] text-amber-400/90 flex items-center gap-1.5 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                <span>
-                  {!roomCode
-                    ? (locale === 'ko'
-                        ? '💡 상단의 [방 만들기]를 눌러 방을 생성하거나, 2번 싱글 플레이를 선택하세요.'
-                        : locale === 'es'
-                          ? '💡 Presiona [Crear Sala] arriba para crear una sala o selecciona Un Jugador.'
-                          : '💡 Tap [Host Room] above to create a room, or choose Option 2 for Solo Play.')
-                    : (locale === 'ko'
-                        ? '💡 상대방(플레이어 2)이 초대 링크로 접속하면 게임을 시작할 수 있습니다.'
-                        : locale === 'es'
-                          ? '💡 Puedes comenzar cuando el Jugador 2 se una con el código de 4 dígitos.'
-                          : '💡 You can start once Player 2 joins with the 4-digit code.')}
-                </span>
-              </p>
-            )}
-          </div>
-        )}
+      </div>
+
+      {/* 시작 버튼: 항상 화면 하단에 고정해 긴 캐릭터 그리드를 스크롤해도 보이게 한다. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-500/20 bg-slate-950/90 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto w-full max-w-3xl">
+          {playMode === 'guest' ? (
+            <div className="w-full py-4 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 font-bold text-sm text-center flex items-center justify-center gap-2 animate-pulse">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+              <span>{locale === 'ko' ? '방장(플레이어 1)이 게임을 시작하기를 기다리고 있습니다...' : 'Waiting for Player 1 to start the investigation...'}</span>
+            </div>
+          ) : (
+            <div className="w-full flex flex-col items-center gap-1.5">
+              <button
+                disabled={playMode === 'host' && !isConnected}
+                onClick={handleStartGame}
+                className="w-full py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-amber-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <span>{t.startGame}</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+              {playMode === 'host' && !isConnected && (
+                <p className="text-[11px] text-amber-400/90 flex items-center gap-1.5 font-medium text-center">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                  <span>
+                    {!roomCode
+                      ? (locale === 'ko'
+                          ? '💡 상단의 [방 만들기]를 눌러 방을 생성하거나, 2번 싱글 플레이를 선택하세요.'
+                          : locale === 'es'
+                            ? '💡 Presiona [Crear Sala] arriba para crear una sala o selecciona Un Jugador.'
+                            : '💡 Tap [Host Room] above to create a room, or choose Option 2 for Solo Play.')
+                      : (locale === 'ko'
+                          ? '💡 상대방(플레이어 2)이 초대 링크로 접속하면 게임을 시작할 수 있습니다.'
+                          : locale === 'es'
+                            ? '💡 Puedes comenzar cuando el Jugador 2 se una con el código de 4 dígitos.'
+                            : '💡 You can start once Player 2 joins with the 4-digit code.')}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

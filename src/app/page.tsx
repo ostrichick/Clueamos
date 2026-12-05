@@ -134,7 +134,12 @@ roomCode,
 
   // 동기화된 캐릭터 선택값 파생 (호스트는 게스트 선택, 게스트는 호스트 선택을 우선 반영)
   const effectiveP1 = (playMode === 'guest' && hostSelectedCharacter) ? hostSelectedCharacter : p1Character;
-  const effectiveP2 = (playMode === 'host' && guestSelectedCharacter) ? guestSelectedCharacter : p2Character;
+  // Confirmed network choice wins; otherwise use the local/default character.
+  const baseP2 = guestSelectedCharacter || p2Character;
+  // Display/start fallback only: never let the same character occupy both human seats.
+  const effectiveP2 = baseP2 === effectiveP1
+    ? (SUSPECTS.find(s => s.id !== effectiveP1)?.id || baseP2)
+    : baseP2;
 
   // 게임 시작 여부:
   // 1. 호스트/1인 플레이어가 시작 버튼을 눌렀을 때 (hasStarted === true)
@@ -213,19 +218,21 @@ roomCode,
   }, [gameState.phase, gameState.winnerId]);
 
   const handleSelectP1 = (charId: string) => {
+    // The host must not overwrite the guest's already-confirmed character even
+    // if a very fast click lands before the lobby re-render.
+    if (playMode === 'host' && charId === guestSelectedCharacter) return;
     setP1Character(charId);
     syncHostCharacterChoice(charId);
-    if (effectiveP2 === charId) {
-      const remaining = SUSPECTS.find(s => s.id !== charId);
-      if (remaining) {
-        setP2Character(remaining.id);
-        syncGuestCharacterChoice(remaining.id);
-      }
-    }
   };
 
   const handleSelectP2 = (charId: string) => {
     if (charId === effectiveP1) return;
+    // The host is authoritative: the guest waits for the echoed confirmation
+    // instead of showing an optimistic selection that could be rejected.
+    if (playMode === 'guest') {
+      syncGuestCharacterChoice(charId);
+      return;
+    }
     setP2Character(charId);
     syncGuestCharacterChoice(charId);
   };
@@ -252,10 +259,19 @@ roomCode,
     joinRoom(code, password);
   };
 
+  // The lobby preview and the actual engine assignment must use the same order.
+  const startGameWithSetup = () => {
+    const aiCharacterIds = SUSPECTS
+      .filter(s => s.id !== effectiveP1 && (playMode === 'solo' || s.id !== effectiveP2))
+      .slice(0, aiPlayerCount)
+      .map(s => s.id);
+    resetNotes();
+    startNewGame(effectiveP1, effectiveP2, locale, aiCharacterIds);
+  };
+
   const handleStartGame = () => {
     sounds.playMove();
-    resetNotes();
-    startNewGame(effectiveP1, effectiveP2, locale);
+    startGameWithSetup();
     setHasStarted(true);
   };
 
@@ -324,6 +340,8 @@ roomCode,
         setPlayMode={setPlayMode}
         effectiveP1={effectiveP1}
         effectiveP2={effectiveP2}
+        hostSelectedCharacter={hostSelectedCharacter}
+        guestSelectedCharacter={guestSelectedCharacter}
         handleSelectP1={handleSelectP1}
         handleSelectP2={handleSelectP2}
         roomCode={roomCode}
@@ -378,9 +396,7 @@ roomCode,
         isHumanTurn={isHumanTurn}
         isMyTurn={isMyTurn}
         onOpenAccuse={() => setIsAccuseModalOpen(true)}
-        onNewGame={playMode === 'guest' ? undefined : () => {
-          startNewGame(effectiveP1, effectiveP2, locale);
-        }}
+        onNewGame={playMode === 'guest' ? undefined : startGameWithSetup}
         onExitToLobby={() => setIsExitModalOpen(true)}
       />
 
@@ -496,6 +512,7 @@ roomCode,
 
       {/* 최종 고발(Accusation) 모달 창 */}
       <AccusationModal
+        key={isAccuseModalOpen ? 'accuse-open' : 'accuse-closed'}
         isOpen={isAccuseModalOpen}
         onClose={() => setIsAccuseModalOpen(false)}
         onDeclare={handleFinalAccusation}
@@ -518,10 +535,7 @@ roomCode,
         trackedPlayerId={playMode === 'local' ? undefined : myPlayer?.id}
         getCardName={getCardName}
         getRoomName={getRoomName}
-        onPlayAgain={playMode === 'guest' ? undefined : () => {
-          resetNotes();
-          startNewGame(effectiveP1, effectiveP2, locale);
-        }}
+        onPlayAgain={playMode === 'guest' ? undefined : startGameWithSetup}
         onExitToLobby={handleExitToLobby}
       />
 

@@ -23,7 +23,7 @@ interface GameOrchestration {
   lastSecretClue: { card: Card; fromName: string } | null;
   runAITurnIfNeeded: () => void;
   executeAutoPlayTurn: (actingRole?: PlayerRole) => void;
-  confirmTurnReview: () => void;
+  confirmTurnReview: (reviewId?: string) => void;
   dismissSecretClue: () => void;
   dismissHypothesisVisual: () => void;
   setIsAutoPlaying: (value: boolean) => void;
@@ -47,13 +47,9 @@ export function useGameOrchestration({
   isConnected,
   guestDisconnected,
   pendingDisprovePrompt,
-  activeHypothesisVisual,
-  lastSecretClue,
   runAITurnIfNeeded,
   executeAutoPlayTurn,
   confirmTurnReview,
-  dismissSecretClue,
-  dismissHypothesisVisual,
   setIsAutoPlaying,
 }: GameOrchestration) {
   // AI 턴 자동 실행 감지 (상태 변경 및 턴 전환 시 안전하게 AI 실행 보장)
@@ -91,17 +87,33 @@ export function useGameOrchestration({
     isMyTurn,
   });
 
-  // AI 대리 플레이(AFK) 중 턴 검토 배너(Notes Ready) 자동 확인
+  // AFK 대리 중에는 리뷰가 게임을 영구히 막지 않도록 15초 뒤 해당 역할만 자동 확인한다.
+  // 일반(비-AFK) 플레이어의 리뷰는 자동 확인하지 않는다. 모달/단서는 닫지 않는다.
   useEffect(() => {
     if (!isGameStarted || gameState.phase === 'GAME_OVER' || !isAutoPlaying) return;
-    if (!turnReviewState || !turnReviewState.active) return;
+    if (!turnReviewState?.active) return;
 
     const isMultiplayer = playMode === 'host' || playMode === 'guest';
     if (isMultiplayer && turnReviewState.readyRoles.includes(myPlayerRole)) return;
 
-    const timer = setTimeout(() => {
-      confirmTurnReview();
-    }, 1200);
+    const reviewId = turnReviewState.reviewId;
+    const timer = setTimeout(() => confirmTurnReview(reviewId), 15_000);
+    return () => clearTimeout(timer);
+  }, [isGameStarted, gameState.phase, isAutoPlaying, turnReviewState, playMode, myPlayerRole, confirmTurnReview]);
+
+  // A present player who leaves mid-review must not stall the game forever.
+  // The 90s window is deliberately long; the panel shows a visible notice.
+  useEffect(() => {
+    if (!isGameStarted || gameState.phase === 'GAME_OVER' || isAutoPlaying) return;
+    if (!turnReviewState?.active) return;
+
+    const isMultiplayer = playMode === 'host' || playMode === 'guest';
+    // Solo/local has no peer to wait for; a long review should not auto-advance.
+    if (!isMultiplayer) return;
+    if (turnReviewState.readyRoles.includes(myPlayerRole)) return;
+
+    const reviewId = turnReviewState.reviewId;
+    const timer = setTimeout(() => confirmTurnReview(reviewId), 90_000);
     return () => clearTimeout(timer);
   }, [isGameStarted, gameState.phase, isAutoPlaying, turnReviewState, playMode, myPlayerRole, confirmTurnReview]);
 
@@ -144,17 +156,7 @@ export function useGameOrchestration({
     }
   }, [isGameStarted, gameState.phase, isAutoPlaying, pendingDisprovePrompt, executeAutoPlayTurn]);
 
-  // 대리 플레이 중 모달 팝업 자동 닫기 (1.2초 후)
-  useEffect(() => {
-    if (!isAutoPlaying) return;
-    if (activeHypothesisVisual || lastSecretClue) {
-      const timer = setTimeout(() => {
-        if (lastSecretClue) dismissSecretClue();
-        if (activeHypothesisVisual) dismissHypothesisVisual();
-      }, 1200);
-      return () => clearTimeout(timer);
-    }
-  }, [isAutoPlaying, activeHypothesisVisual, lastSecretClue, dismissSecretClue, dismissHypothesisVisual]);
+  // 비공개 단서/가설 모달은 AFK라도 자동으로 닫지 않는다. 플레이어가 확인해야 한다.
 
   // 행동 촉구 알림음: 턴 종료(Pass Turn) 또는 노트 확인(Notes Ready)을 눌러야 할 때 은은한 2음 차임벨 1회 재생
   const lastPromptAlertRef = useRef<string>('');

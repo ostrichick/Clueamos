@@ -16,6 +16,8 @@ vi.mock('@/network/peerManager', () => ({
 
 import { useGameStore } from './useGameStore';
 import { peerManager } from '@/network/peerManager';
+import { initAIMemory } from '@/engine/ai';
+import type { GameState } from '@/engine/types';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -263,7 +265,7 @@ describe('게임 권한과 턴 전환 회귀', () => {
       playMode: 'guest',
       pendingDisprovePrompt: { askerId: game.players[0].id, availableCards: game.players[1].hand },
       lastSecretClue: { card: game.players[1].hand[0], fromName: game.players[0].name },
-      turnReviewState: { active: true, turnNumber: 1, lastPlayerName: 'Old', summary: 'Old', readyRoles: [] },
+      turnReviewState: { active: true, reviewId: 'test-review', turnNumber: 1, lastPlayerName: 'Old', summary: 'Old', readyRoles: [] },
     });
     peerManager.onMessageReceived?.({ type: 'START_GAME', payload: { gameState: game } });
     const current = useGameStore.getState();
@@ -399,6 +401,139 @@ describe('AI 턴 진행', () => {
     const aiNow = gameState.players.find(p => p.id === ai.id)!;
     expect(suggestionLog.metadata?.locationId).toBe(aiNow.currentRoomId);
     expect(aiMemories[ai.id].pastSuggestions).toHaveLength(1);
+  });
+
+  it('호스트는 게스트가 확정한 캐릭터를 저장소 수준에서도 덮어쓸 수 없다', () => {
+    useGameStore.setState({
+      playMode: 'host',
+      hostSelectedCharacter: 'suspect_scarlett',
+      guestSelectedCharacter: 'suspect_white',
+    });
+    useGameStore.getState().syncHostCharacterChoice('suspect_white');
+    expect(useGameStore.getState().hostSelectedCharacter).toBe('suspect_scarlett');
+  });
+
+  it('AFK/끊김 대리는 가설 단계에서 최종 고발을 하지 않는다', async () => {
+    useGameStore.setState({ playMode: 'solo', aiPlayerCount: 1, turnReviewState: null, isAutoPlaying: true });
+    useGameStore.getState().startNewGame();
+    const game = useGameStore.getState().gameState;
+    const memory = initAIMemory(game.players[0]);
+    game.allCards.forEach(card => memory.cardStatus.set(card.id, 'NO'));
+    memory.cardStatus.set(game.solution.suspectId, 'POSSIBLE');
+    memory.cardStatus.set(game.solution.locationId, 'POSSIBLE');
+    memory.cardStatus.set(game.solution.weaponId, 'POSSIBLE');
+    useGameStore.setState({
+      aiMemories: { [game.players[0].id]: memory },
+      gameState: {
+        ...game,
+        phase: 'PLAYING_SUGGEST',
+        turnCount: game.maxTurns - 1,
+      } as GameState,
+    });
+
+    await useGameStore.getState().executeAutoPlayTurn();
+    const after = useGameStore.getState().gameState;
+    expect(after.winnerId).toBeUndefined();
+    expect(after.phase).not.toBe('GAME_OVER');
+  });
+
+  it('AFK/끊김 대리는 이동 단계에서 최종 고발을 하지 않는다', async () => {
+    useGameStore.setState({ playMode: 'solo', aiPlayerCount: 1, turnReviewState: null, isAutoPlaying: true });
+    useGameStore.getState().startNewGame();
+    const game = useGameStore.getState().gameState;
+    const memory = initAIMemory(game.players[0]);
+    game.allCards.forEach(card => memory.cardStatus.set(card.id, 'NO'));
+    memory.cardStatus.set(game.solution.suspectId, 'POSSIBLE');
+    memory.cardStatus.set(game.solution.locationId, 'POSSIBLE');
+    memory.cardStatus.set(game.solution.weaponId, 'POSSIBLE');
+    useGameStore.setState({
+      aiMemories: { [game.players[0].id]: memory },
+      gameState: {
+        ...game,
+        phase: 'PLAYING_MOVE',
+        turnCount: game.maxTurns - 1,
+        accessibleRoomIds: [game.players[0].currentRoomId],
+      } as GameState,
+    });
+
+    await useGameStore.getState().executeAutoPlayTurn();
+    const after = useGameStore.getState().gameState;
+    expect(after.winnerId).toBeUndefined();
+    expect(after.phase).not.toBe('GAME_OVER');
+  });
+
+  it('AFK 대리는 턴 리뷰를 자동 확인하지 않는다', async () => {
+    useGameStore.setState({ playMode: 'solo', aiPlayerCount: 1, turnReviewState: null });
+    useGameStore.getState().startNewGame();
+    const game = useGameStore.getState().gameState;
+    const review = {
+      active: true,
+      reviewId: 'review-current',
+      turnNumber: 1,
+      lastPlayerName: game.players[0].name,
+      summary: 'summary',
+      readyRoles: [],
+    };
+    useGameStore.setState({
+      isAutoPlaying: true,
+      turnReviewState: review,
+      gameState: { ...game, phase: 'PLAYING_ACTION_DONE' },
+    });
+
+    await useGameStore.getState().executeAutoPlayTurn();
+    expect(useGameStore.getState().turnReviewState).toEqual(review);
+  });
+
+  it('AFK 대리는 비공개 단서/가설 모달을 자동으로 닫지 않는다', async () => {
+    useGameStore.setState({ playMode: 'solo', aiPlayerCount: 1, turnReviewState: null });
+    useGameStore.getState().startNewGame();
+    const game = useGameStore.getState().gameState;
+    const visual = {
+      askerId: game.players[0].id,
+      askerName: game.players[0].name,
+      askerAvatar: game.players[0].avatar,
+      suggestion: {
+        suspectId: game.solution.suspectId,
+        locationId: game.solution.locationId,
+        weaponId: game.solution.weaponId,
+      },
+      phase: 'disproved' as const,
+      shownCardId: game.players[1].hand[0]?.id,
+    };
+    useGameStore.setState({
+      isAutoPlaying: true,
+      activeHypothesisVisual: visual,
+      gameState: { ...game, phase: 'PLAYING_ACTION_DONE' },
+    });
+
+    await useGameStore.getState().executeAutoPlayTurn();
+    expect(useGameStore.getState().activeHypothesisVisual).toEqual(visual);
+  });
+
+  it('같은 라운드의 이전 리뷰 확인 메시지는 현재 리뷰에 적용되지 않는다', () => {
+    useGameStore.setState({ playMode: 'host', aiPlayerCount: 2, isConnected: true, turnReviewState: null });
+    useGameStore.getState().startNewGame();
+    const review = {
+      active: true,
+      reviewId: 'review-current',
+      turnNumber: 1,
+      lastPlayerName: 'P1',
+      summary: '',
+      readyRoles: ['p1' as const],
+    };
+    useGameStore.setState({ turnReviewState: review });
+
+    peerManager.onMessageReceived?.({
+      type: 'TURN_REVIEW_CONFIRM',
+      payload: { role: 'p2', turnNumber: 1, reviewId: 'review-stale' },
+    });
+    expect(useGameStore.getState().turnReviewState?.active).toBe(true);
+
+    peerManager.onMessageReceived?.({
+      type: 'TURN_REVIEW_CONFIRM',
+      payload: { role: 'p2', turnNumber: 1, reviewId: 'review-current' },
+    });
+    expect(useGameStore.getState().turnReviewState).toBeNull();
   });
 
   it('게스트 연결이 끊기면 호스트 확인만으로 턴 리뷰를 넘긴다', () => {

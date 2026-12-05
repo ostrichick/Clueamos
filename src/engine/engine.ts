@@ -49,6 +49,8 @@ export interface InitGameOptions {
   locale?: SupportedLocale;
   maxTurns?: number;
   aiPlayerCount?: number;
+  /** Optional exact AI character order, used by the lobby preview. */
+  aiCharacterIds?: string[];
   seed?: number;
 }
 
@@ -138,6 +140,17 @@ export function initGame(options?: InitGameOptions): GameState {
     score: 0,
   });
 
+  // Keep the shuffle call (and therefore seeded RNG consumption) stable, but
+  // honour the lobby's exact AI order when it is provided so the preview matches.
+  const orderAiSuspects = (shuffled: Card[], count: number): Card[] => {
+    const requested = options?.aiCharacterIds;
+    if (!requested || requested.length === 0) return shuffled;
+    const picked = requested
+      .map(id => shuffled.find(s => s.id === id))
+      .filter((s): s is Card => Boolean(s));
+    return picked.length >= count ? picked : shuffled;
+  };
+
   if (!isSingle) {
     // 멀티플레이어 / 로컬 2인: P1(사람), P2(사람), 그리고 0~4명의 AI 탐정 추가
     const p2Profile = CHARACTER_PROFILES[p2CharId] || CHARACTER_PROFILES.suspect_mustard;
@@ -163,9 +176,10 @@ export function initGame(options?: InitGameOptions): GameState {
     const aiCount = typeof options?.aiPlayerCount === 'number'
       ? Math.max(0, Math.min(4, options.aiPlayerCount))
       : defaultAiCount;
+    const aiSuspects = orderAiSuspects(remainingSuspects, aiCount);
 
     for (let i = 0; i < aiCount; i++) {
-      const aiChar = remainingSuspects[i];
+      const aiChar = aiSuspects[i];
       if (!aiChar) break;
       const aiProfile = CHARACTER_PROFILES[aiChar.id] || CHARACTER_PROFILES.suspect_green;
       const aiNum = i + 1;
@@ -193,9 +207,10 @@ export function initGame(options?: InitGameOptions): GameState {
     const aiCount = typeof options?.aiPlayerCount === 'number'
       ? Math.max(1, Math.min(5, options.aiPlayerCount))
       : defaultAiCount;
+    const aiSuspects = orderAiSuspects(remainingSuspects, aiCount);
 
     for (let i = 0; i < aiCount; i++) {
-      const aiChar = remainingSuspects[i];
+      const aiChar = aiSuspects[i];
       if (!aiChar) break;
       const aiProfile = CHARACTER_PROFILES[aiChar.id] || CHARACTER_PROFILES.suspect_green;
       const aiNum = i + 1;
@@ -275,6 +290,13 @@ export function rollDice(state: GameState, maxVal: number = DIE_MAX_VALUE): Game
     message: `🎲 ${currentPlayer.name} rolled [${d1}, ${d2}] = ${diceValue}! (${reachableRoomIds.length} destinations reachable)`,
     type: 'event',
     timestamp: Date.now(),
+    metadata: {
+      actorId: currentPlayer.id,
+      kind: 'roll',
+      dice: [d1, d2],
+      diceValue,
+      reachableCount: reachableRoomIds.length,
+    },
   };
 
   return {
@@ -316,6 +338,7 @@ export function movePlayer(state: GameState, targetRoomId: string): GameState {
     message: `${currentPlayer.name} moved to [${targetRoom?.name}].`,
     type: 'move',
     timestamp: Date.now(),
+    metadata: { actorId: currentPlayer.id, roomId: targetRoomId },
   };
 
   return {
@@ -383,6 +406,7 @@ export function makeSuggestion(
         message: `🚨 [Summoned] ${p.name} was summoned to the ${location} for questioning!`,
         type: 'event',
         timestamp: Date.now() + 1,
+        metadata: { summonedId: p.id, locationId: suggestion.locationId, kind: 'summon' },
       });
       return { ...p, currentRoomId: suggestion.locationId };
     }
@@ -449,6 +473,7 @@ export function waitInHallway(state: GameState): GameState {
     message: `🚶 ${player.name} waited in the hallway.`,
     type: 'event',
     timestamp: Date.now(),
+    metadata: { actorId: player.id, kind: 'wait' },
   };
 
   return {
@@ -560,6 +585,7 @@ export function makeAccusation(
       message: `🎉 [Case Solved!] ${player.name} revealed the truth and won!`,
       type: 'accusation',
       timestamp: Date.now(),
+      metadata: { actorId: player.id, result: 'win' },
     };
 
     return {
@@ -582,6 +608,7 @@ export function makeAccusation(
       message: `❌ ${player.name} accusation was incorrect! Eliminated from investigation.`,
       type: 'accusation',
       timestamp: Date.now(),
+      metadata: { actorId: player.id, result: 'fail' },
     };
 
     const nextState = nextTurn({
@@ -622,6 +649,7 @@ export function nextTurn(state: GameState): GameState {
           message: 'All detectives failed their deductions. The culprit escaped.',
           type: 'event',
           timestamp: Date.now(),
+          metadata: { reason: 'all_eliminated' },
         },
       ],
     };
@@ -646,6 +674,7 @@ export function nextTurn(state: GameState): GameState {
           message: 'Time out: The storm cleared and the murderer slipped away.',
           type: 'event',
           timestamp: Date.now(),
+          metadata: { reason: 'timeout' },
         },
       ],
     };

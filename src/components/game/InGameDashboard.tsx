@@ -91,7 +91,7 @@ export const InGameDashboard: React.FC<InGameDashboardProps> = ({
   getEffectiveCardStatus,
 }) => {
   return (
-    <div className="flex-1 max-w-[1700px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-6">
+    <div className={`flex-1 max-w-[1700px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-6 ${turnReviewState?.active ? 'pb-48' : ''}`}>
       {/* 1. 보드판 영역 (모바일 1순위 / 데스크톱 1행 1~7열) */}
       <div className="xl:col-start-1 xl:col-span-7 xl:row-start-1 flex flex-col gap-4 order-1">
         <TurnPhaseStepper
@@ -190,7 +190,7 @@ export const InGameDashboard: React.FC<InGameDashboardProps> = ({
             getPlayerName={p => getPlayerDisplayName(p, locale)}
           />
 
-          <GameLogPanel t={t} logs={gameState.logs} />
+          <GameLogPanel t={t} logs={gameState.logs} players={gameState.players} locale={locale} />
         </div>
       </div>
     </div>

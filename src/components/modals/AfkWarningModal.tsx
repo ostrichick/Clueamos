@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertTriangle, Clock } from 'lucide-react';
 import { type TranslationStrings } from '@/i18n/translations';
 import { DraggableModalShell } from '@/components/modals/DraggableModalShell';
+import { AFK_WARNING_WINDOW_SECONDS } from '@/hooks/useAFKMonitor';
 
 interface AfkWarningModalProps {
   isOpen: boolean;
@@ -20,8 +21,8 @@ export const AfkWarningModal: React.FC<AfkWarningModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  // 30초 기준 프로그레스 백분율 (30초 -> 100%, 0초 -> 0%)
-  const percentage = Math.max(0, Math.min(100, (secondsRemaining / 30) * 100));
+  // 경고 창(기본 60초) 기준 프로그레스 백분율
+  const percentage = Math.max(0, Math.min(100, (secondsRemaining / AFK_WARNING_WINDOW_SECONDS) * 100));
 
   return (
     <DraggableModalShell

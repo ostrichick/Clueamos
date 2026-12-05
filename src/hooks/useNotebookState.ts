@@ -22,8 +22,15 @@ interface NotebookState {
 export function useNotebookState({ myPlayer, t, logs }: NotebookState) {
   const [userNotes, setUserNotes] = useState<Record<string, NoteMark>>({});
   const [matrixNotes, setMatrixNotes] = useState<Record<string, Record<string, MatrixMark>>>({});
-  const [selectedSuspect, setSelectedSuspect] = useState(SUSPECTS[0].id);
-  const [selectedWeapon, setSelectedWeapon] = useState(WEAPONS[0].id);
+  // null = still using the hand-aware default. A manual choice is preserved.
+  const [selectedSuspect, setSelectedSuspect] = useState<string | null>(null);
+  const [selectedWeapon, setSelectedWeapon] = useState<string | null>(null);
+
+  const handIds = new Set(myPlayer?.hand?.map(card => card.id) ?? []);
+  const autoSuspect = SUSPECTS.find(s => !handIds.has(s.id))?.id || SUSPECTS[0].id;
+  const autoWeapon = WEAPONS.find(w => !handIds.has(w.id))?.id || WEAPONS[0].id;
+  const selectedSuspectValue = selectedSuspect ?? autoSuspect;
+  const selectedWeaponValue = selectedWeapon ?? autoWeapon;
 
   // 새 게임 시작 시 이전 메모 자동 초기화
   const lastGameTimestampRef = useRef<number | null>(null);
@@ -41,6 +48,8 @@ export function useNotebookState({ myPlayer, t, logs }: NotebookState) {
   const resetNotes = () => {
     setUserNotes({});
     setMatrixNotes({});
+    setSelectedSuspect(null);
+    setSelectedWeapon(null);
   };
 
   const toggleNote = (cardId: string) => {
@@ -93,28 +102,28 @@ export function useNotebookState({ myPlayer, t, logs }: NotebookState) {
     const isMyCard = myPlayer?.hand?.some(c => c.id === cardId);
     const note = userNotes[cardId] || 'EMPTY';
     if (note === 'NO') {
-      return { mark: 'NO', tag: isMyCard ? ` [${t.handBadge} ✕]` : ' [✕ 제외]', label: isMyCard ? `✕ (${t.handBadge})` : '✕ 제외됨' };
+      return { mark: 'NO', tag: isMyCard ? ` [${t.handBadge} ✕]` : t.noteExcludedTag, label: isMyCard ? `✕ (${t.handBadge})` : t.noteExcluded };
     }
     if (note === 'YES') {
-      return { mark: 'YES', tag: ' [✓ 확정]', label: '✓ 확정' };
+      return { mark: 'YES', tag: t.noteConfirmedTag, label: t.noteConfirmed };
     }
     if (note === 'UNKNOWN') {
-      return { mark: 'UNKNOWN', tag: ' [? 미확인]', label: '? 미확인' };
+      return { mark: 'UNKNOWN', tag: t.noteUnknownTag, label: t.noteUnknown };
     }
     if (isMyCard) {
       return { mark: 'EMPTY', tag: ` [${t.handBadge}]`, label: `- (${t.handBadge})` };
     }
-    return { mark: 'EMPTY', tag: '', label: '- 미작성' };
+    return { mark: 'EMPTY', tag: '', label: t.noteEmpty };
   };
 
   // 이미 배제된(X 표시) 카드가 기본 선택되어 있을 경우 미제외 후보로 자동 전환
-  const activeSuspect = (getEffectiveCardStatus(selectedSuspect).mark === 'NO')
-    ? (SUSPECTS.find(s => getEffectiveCardStatus(s.id).mark !== 'NO')?.id || selectedSuspect)
-    : selectedSuspect;
+  const activeSuspect = (getEffectiveCardStatus(selectedSuspectValue).mark === 'NO')
+    ? (SUSPECTS.find(s => getEffectiveCardStatus(s.id).mark !== 'NO')?.id || selectedSuspectValue)
+    : selectedSuspectValue;
 
-  const activeWeapon = (getEffectiveCardStatus(selectedWeapon).mark === 'NO')
-    ? (WEAPONS.find(w => getEffectiveCardStatus(w.id).mark !== 'NO')?.id || selectedWeapon)
-    : selectedWeapon;
+  const activeWeapon = (getEffectiveCardStatus(selectedWeaponValue).mark === 'NO')
+    ? (WEAPONS.find(w => getEffectiveCardStatus(w.id).mark !== 'NO')?.id || selectedWeaponValue)
+    : selectedWeaponValue;
 
   return {
     userNotes,
@@ -124,9 +133,9 @@ export function useNotebookState({ myPlayer, t, logs }: NotebookState) {
     resetNotes,
     toggleNote,
     toggleMatrixCell,
-    selectedSuspect,
+    selectedSuspect: selectedSuspectValue,
     setSelectedSuspect,
-    selectedWeapon,
+    selectedWeapon: selectedWeaponValue,
     setSelectedWeapon,
     activeSuspect,
     activeWeapon,

@@ -161,6 +161,37 @@ describe('Clueamos Core Game Engine', () => {
     expect(movedState.phase).toBe('PLAYING_SUGGEST');
   });
 
+  it('현재 방에 머물며 가설 단계로 전환할 수 있다', () => {
+    const rolled = rollDice(initGame());
+    const currentRoomId = rolled.players[0].currentRoomId;
+    expect(rolled.accessibleRoomIds).toContain(currentRoomId);
+    const stayed = movePlayer(rolled, currentRoomId);
+    expect(stayed.phase).toBe('PLAYING_SUGGEST');
+    expect(stayed.players[0].currentRoomId).toBe(currentRoomId);
+  });
+
+  it('로비에서 전달한 AI 캐릭터 순서를 실제 게임에 그대로 배정한다', () => {
+    const multiplayer = initGame({
+      player1CharacterId: 'suspect_scarlett',
+      player2CharacterId: 'suspect_mustard',
+      aiPlayerCount: 2,
+      aiCharacterIds: ['suspect_white', 'suspect_green'],
+      seed: 7,
+    });
+    expect(multiplayer.players.filter(p => p.type.startsWith('ai_')).map(p => p.characterId))
+      .toEqual(['suspect_white', 'suspect_green']);
+
+    const solo = initGame({
+      isSinglePlayer: true,
+      player1CharacterId: 'suspect_scarlett',
+      aiPlayerCount: 2,
+      aiCharacterIds: ['suspect_plum', 'suspect_peacock'],
+      seed: 7,
+    });
+    expect(solo.players.filter(p => p.type.startsWith('ai_')).map(p => p.characterId))
+      .toEqual(['suspect_plum', 'suspect_peacock']);
+  });
+
   it('질문(Suggestion) 생성 시 반증 플레이어가 감지되어야 한다', () => {
     const rolled = rollDice(initGame());
     const state = movePlayer(rolled, rolled.accessibleRoomIds![0]);
